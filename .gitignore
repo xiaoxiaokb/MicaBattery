@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+collector/.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Build & Release artifacts (upload zip to GitHub Releases, not Git)
+dist/
+release/
+src-tauri/target/
+collector/build/
+collector/dist/
+*.spec
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
