@@ -75,7 +75,7 @@ collector\.venv\Scripts\pip.exe install -r collector\requirements.txt pyinstalle
 # 2. 安装前端依赖
 npm install
 
-# 3. 一键编译并打包免 Python 绿色便携版（输出 release\MicaBattery-v1.0.0-win64.zip）
+# 3. 编译 Release 独立程序或一键打包免 Python 绿色便携版（输出 release\MicaBattery-v1.0.0-win64.zip）
 powershell -ExecutionPolicy Bypass -File .\build_release.ps1
 ```
 

@@ -30,7 +30,7 @@ if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
 Pop-Location
 
 Push-Location -LiteralPath (Join-Path $Root "src-tauri")
-& cargo build --release
+& cargo build --release --features custom-protocol
 if ($LASTEXITCODE -ne 0) { throw "Rust Release build failed" }
 Pop-Location
 
