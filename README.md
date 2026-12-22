@@ -14,6 +14,10 @@
 
 **简体中文** | [English](./README_EN.md)
 
+<br/>
+
+![MicaBattery Showcase](./docs/showcase.png)
+
 </div>
 
 ---

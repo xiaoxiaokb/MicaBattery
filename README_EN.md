@@ -14,6 +14,10 @@ Monitor **iPhone · iPad · Apple Watch · AirPods** battery levels live on your
 
 [简体中文](./README.md) | **English**
 
+<br/>
+
+![MicaBattery Showcase](./docs/showcase.png)
+
 </div>
 
 ---
