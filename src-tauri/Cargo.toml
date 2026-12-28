@@ -1,6 +1,6 @@
 [package]
 name = "mica-battery"
-version = "1.0.0"
+version = "1.0.1"
 description = "MicaBattery — Windows 11 glass desktop battery widget for iPhone, iPad, Apple Watch, and AirPods"
 authors = ["MicaBattery Contributors"]
 edition = "2021"

@@ -4,9 +4,10 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, RunEvent, State, WebviewWindow, WindowEvent};
@@ -295,7 +296,58 @@ fn send_collector_line(state: &Arc<Mutex<CollectorHandle>>, line: &str) -> Resul
     }
 }
 
+fn now_unix_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+fn kill_process_tree(child: &mut Child) {
+    let pid = child.id();
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = Command::new("taskkill");
+        cmd.args(["/F", "/T", "/PID", &pid.to_string()])
+            .creation_flags(CREATE_NO_WINDOW)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        let _ = cmd.status();
+    }
+    let _ = child.kill();
+}
+
 fn spawn_collector_loop(app: AppHandle, state: Arc<Mutex<CollectorHandle>>) {
+    let last_heartbeat = Arc::new(AtomicU64::new(now_unix_secs()));
+
+    // Watchdog thread: if collector stops emitting snapshots for > 65s (e.g. WinRT deadlock after OS sleep/resume),
+    // terminate its entire process tree so the loop below immediately respawns a fresh collector.
+    {
+        let wd_state = state.clone();
+        let wd_hb = last_heartbeat.clone();
+        thread::spawn(move || loop {
+            thread::sleep(Duration::from_secs(10));
+            let hb = wd_hb.load(Ordering::Relaxed);
+            if hb == 0 {
+                continue;
+            }
+            let age = now_unix_secs().saturating_sub(hb);
+            let max_silence = wd_state
+                .lock()
+                .ok()
+                .map(|g| (g.poll_interval_sec as u64).max(10) * 2 + 45)
+                .unwrap_or(65);
+            if age > max_silence {
+                if let Ok(mut guard) = wd_state.lock() {
+                    if let Some(child) = guard.child.as_mut() {
+                        kill_process_tree(child);
+                        wd_hb.store(now_unix_secs(), Ordering::Relaxed);
+                    }
+                }
+            }
+        });
+    }
+
     thread::spawn(move || loop {
         let Some((program, args, workdir)) = find_collector_command() else {
             let _ = app.emit(
@@ -320,6 +372,7 @@ fn spawn_collector_loop(app: AppHandle, state: Arc<Mutex<CollectorHandle>>) {
 
         match cmd.spawn() {
             Ok(mut child) => {
+                last_heartbeat.store(now_unix_secs(), Ordering::Relaxed);
                 let stdout = child.stdout.take();
                 let stderr = child.stderr.take();
                 let stdin = child.stdin.take();
@@ -355,6 +408,7 @@ fn spawn_collector_loop(app: AppHandle, state: Arc<Mutex<CollectorHandle>>) {
                             continue;
                         }
                         if let Ok(json_val) = serde_json::from_str::<Value>(trimmed) {
+                            last_heartbeat.store(now_unix_secs(), Ordering::Relaxed);
                             let msg_type = json_val
                                 .get("type")
                                 .and_then(|v| v.as_str())
@@ -377,6 +431,7 @@ fn spawn_collector_loop(app: AppHandle, state: Arc<Mutex<CollectorHandle>>) {
                 if let Ok(mut guard) = state.lock() {
                     guard.stdin = None;
                     if let Some(mut c) = guard.child.take() {
+                        kill_process_tree(&mut c);
                         let _ = c.wait();
                     }
                 }
@@ -924,7 +979,7 @@ pub fn run() {
                 }
                 guard.stdin = None;
                 if let Some(mut child) = guard.child.take() {
-                    let _ = child.kill();
+                    kill_process_tree(&mut child);
                 }
             }
         }

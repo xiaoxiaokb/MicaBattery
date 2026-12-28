@@ -42,7 +42,7 @@ Monitor **iPhone · iPad · Apple Watch · AirPods** battery levels live on your
 
 ## 📦 Quick Start (Portable Binary — No Runtime Needed)
 
-1. Download the latest `MicaBattery-v1.0.0-win64.zip` from **[Releases](../../releases)**.
+1. Download the latest `MicaBattery-v1.0.1-win64.zip` from **[Releases](../../releases)**.
 2. Make sure **[Apple Devices](https://apps.microsoft.com/detail/9np83lwlpz9k)** (Microsoft Store) or **iTunes** is installed on Windows (for `Apple Mobile Device Service`).
 3. Extract the zip and run **`MicaBattery.exe`**.
 

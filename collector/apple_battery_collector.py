@@ -645,13 +645,13 @@ class AppleBatteryCollector:
         wifi_count = 0
 
         try:
-            mux_devices = await usbmux.list_devices()
+            mux_devices = await asyncio.wait_for(usbmux.list_devices(), timeout=5.0)
             self.status["usbmux_ok"] = True
             self.status["error"] = None
         except Exception as exc:
             self.status["usbmux_ok"] = False
             self.status["error"] = f"usbmuxd 连接失败: {exc}"
-            return
+            mux_devices = []
 
         # Deduplicate by serial; prefer USB over Network when both exist
         by_serial: dict[str, Any] = {}
@@ -687,14 +687,14 @@ class AppleBatteryCollector:
                     timeout=op_timeout,
                 )
 
-                dev_name = await lockdown.get_value(key="DeviceName") or "Apple Device"
-                dev_class = (await lockdown.get_value(key="DeviceClass") or "").lower()
-                product_type = await lockdown.get_value(key="ProductType") or ""
-                battery_info = await lockdown.get_value(domain="com.apple.mobile.battery") or {}
+                dev_name = await asyncio.wait_for(lockdown.get_value(key="DeviceName"), timeout=5.0) or "Apple Device"
+                dev_class = (await asyncio.wait_for(lockdown.get_value(key="DeviceClass"), timeout=5.0) or "").lower()
+                product_type = await asyncio.wait_for(lockdown.get_value(key="ProductType"), timeout=5.0) or ""
+                battery_info = await asyncio.wait_for(lockdown.get_value(domain="com.apple.mobile.battery"), timeout=5.0) or {}
 
                 wifi_enabled: Optional[bool] = None
                 try:
-                    wifi_enabled = bool(await lockdown.get_enable_wifi_connections())
+                    wifi_enabled = bool(await asyncio.wait_for(lockdown.get_enable_wifi_connections(), timeout=4.0))
                 except Exception:
                     wifi_enabled = None
 
@@ -746,7 +746,7 @@ class AppleBatteryCollector:
             finally:
                 if lockdown is not None:
                     try:
-                        await lockdown.close()
+                        await asyncio.wait_for(lockdown.close(), timeout=2.0)
                     except Exception:
                         pass
 
@@ -815,10 +815,10 @@ class AppleBatteryCollector:
                         timeout=8.5,
                     )
 
-                    dev_name = await lockdown.get_value(key="DeviceName") or "Apple Device"
-                    dev_class = (await lockdown.get_value(key="DeviceClass") or "").lower()
-                    product_type = await lockdown.get_value(key="ProductType") or ""
-                    battery_info = await lockdown.get_value(domain="com.apple.mobile.battery") or {}
+                    dev_name = await asyncio.wait_for(lockdown.get_value(key="DeviceName"), timeout=5.0) or "Apple Device"
+                    dev_class = (await asyncio.wait_for(lockdown.get_value(key="DeviceClass"), timeout=5.0) or "").lower()
+                    product_type = await asyncio.wait_for(lockdown.get_value(key="ProductType"), timeout=5.0) or ""
+                    battery_info = await asyncio.wait_for(lockdown.get_value(domain="com.apple.mobile.battery"), timeout=5.0) or {}
 
                     kind = "ipad" if "ipad" in dev_class else "iphone"
                     cap = battery_info.get("BatteryCurrentCapacity")
@@ -1040,7 +1040,7 @@ class AppleBatteryCollector:
             from bleak import BleakScanner
 
             scanner = BleakScanner(detection_callback=self._on_ble_advertisement)
-            await scanner.start()
+            await asyncio.wait_for(scanner.start(), timeout=6.0)
             self._last_ble_scanner_start = time.monotonic()
             self.status["bluetooth_ok"] = True
             self.status["bluetooth_note"] = "BLE 广播监听运行中（每60秒自动刷新）"
@@ -1055,10 +1055,10 @@ class AppleBatteryCollector:
             return None
 
     async def refresh_ble_scanner(self, scanner: Any) -> Any:
-        """Stop and restart WinRT BLE scanner to prevent Windows background scan throttling."""
+        """Stop and restart WinRT BLE scanner with strict timeouts to prevent sleep/resume hangs."""
         if scanner is not None:
             try:
-                await scanner.stop()
+                await asyncio.wait_for(scanner.stop(), timeout=4.0)
             except Exception:
                 pass
             await asyncio.sleep(0.25)
@@ -1146,7 +1146,12 @@ class AppleBatteryCollector:
                     udid = self._wifi_requests.get_nowait()
                     await self.handle_enable_wifi(udid)
 
-                await self.poll_ios_devices()
+                try:
+                    await asyncio.wait_for(self.poll_ios_devices(), timeout=28.0)
+                except asyncio.TimeoutError:
+                    sys.stderr.write("[WARN] 本轮设备轮询超时，已自动跳过等待下轮重试\n")
+                except Exception as exc:
+                    sys.stderr.write(f"[WARN] 本轮轮询异常: {exc}\n")
                 self._save_cache()
                 emit_json(self.build_snapshot())
 

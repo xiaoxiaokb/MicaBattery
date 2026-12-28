@@ -7,7 +7,7 @@
 $ErrorActionPreference = "Stop"
 
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Version = "1.0.0"
+$Version = "1.0.1"
 $ReleaseDir = Join-Path $Root "release"
 $BundleName = "MicaBattery-v$Version-win64"
 $BundleDir = Join-Path $ReleaseDir $BundleName

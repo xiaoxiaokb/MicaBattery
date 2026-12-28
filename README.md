@@ -48,7 +48,7 @@ macOS 有很优秀的 [AirBattery](https://github.com/lihaoyun6/AirBattery)，�
 
 ## 📦 直接下载使用（推荐，无需编程环境）
 
-1. 前往本仓库的 **[Releases](../../releases)** 页面，下载最新的 `MicaBattery-v1.0.0-win64.zip`。
+1. 前往本仓库的 **[Releases](../../releases)** 页面，下载最新的 `MicaBattery-v1.0.1-win64.zip`。
 2. 确保 Windows 已安装 Microsoft Store 的 **[Apple Devices](https://apps.microsoft.com/detail/9np83lwlpz9k)** 或 **iTunes**（仅需其内置的 `Apple Mobile Device Service` 驱动服务）。
 3. 解压后直接双击 **`MicaBattery.exe`** 运行。
 
